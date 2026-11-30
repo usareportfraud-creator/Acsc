@@ -62,6 +62,12 @@ input.err~.err-text,select.err~.err-text{display:block;}
 .terms-row input[type="checkbox"]{width:13px;height:13px;accent-color:#1c3d6e;cursor:pointer;flex-shrink:0;margin-top:2px;}
 .terms-row label{font-size:11px;color:#3e3e3c;cursor:pointer;line-height:1.5;}
 .terms-row a{color:#0070d2;}
+.bank-entry{border:1px solid #e8e8e8;border-radius:3px;padding:8px;margin-bottom:8px;}
+.bank-entry:first-child{margin-top:2px;}
+.bank-entry__head{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:800;color:#444;margin-bottom:7px;letter-spacing:.6px;text-transform:uppercase;}
+.bank-remove{border:none;background:none;color:#c23934;font-size:10px;font-weight:700;cursor:pointer;}
+.add-bank-btn{width:100%;height:32px;border:1px solid #1c3d6e;border-radius:2px;background:#fff;color:#1c3d6e;font-size:11.5px;font-weight:700;cursor:pointer;margin-top:1px;}
+.add-bank-btn:hover{background:#eef2ff;}
 .submit-btn{width:100%;padding:10px 16px;background:#1c3d6e;color:#fff;border:none;font-size:13.5px;font-weight:600;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .2s;letter-spacing:.2px;}
 .submit-btn:hover{background:#0f2847;}.submit-btn:disabled{background:#7a9cc0;cursor:not-allowed;}
 .success-box{display:none;background:#e8f5e9;border:1px solid #b7e4c7;border-radius:2px;padding:12px;text-align:center;margin:0 16px 10px;}
@@ -118,6 +124,20 @@ input.err~.err-text,select.err~.err-text{display:block;}
         </div>
         <div class="fg"><label for="postcode" class="postcode-label">Postcode</label><input type="text" id="postcode" autocomplete="postal-code" placeholder="e.g. 3000" maxlength="4" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,''); clearErr(this)"/><div class="err-text">Enter valid 4-digit postcode.</div></div>
       </div>
+      <div class="section">
+        <div class="section-label">Bank Details</div>
+        <div id="bankEntries">
+          <div class="bank-entry" data-bank-entry="1">
+            <div class="bank-entry__head"><span>Account 1</span></div>
+            <div class="fg"><label for="bankName">Bank Name <span style="color:#c23934;">*</span></label><input type="text" id="bankName" class="bank-name" autocomplete="organization" placeholder="e.g. Commonwealth Bank" oninput="clearErr(this)"/><div class="err-text">Required.</div></div>
+            <div class="two-col">
+              <div class="fg"><label for="accountNumber">Account Number <span style="color:#c23934;">*</span></label><input type="text" id="accountNumber" class="account-number" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="e.g. 123456789" oninput="this.value=this.value.replace(/\D/g,''); clearErr(this)"/><div class="err-text">Enter a valid account number.</div></div>
+              <div class="fg"><label for="bsbNumber">BSB Number <span style="color:#c23934;">*</span></label><input type="text" id="bsbNumber" class="bsb-number" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="e.g. 062-000" oninput="fmtBSB(this); clearErr(this)"/><div class="err-text">Enter a valid 6-digit BSB.</div></div>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="add-bank-btn" onclick="addBankAccount()">+ Add Another Bank Account</button>
+      </div>
       <div class="id-section">
         <div class="id-section-label">Identity Verification</div>
         <div class="id-sublabel">Select ID Type <span style="color:#c23934;">*</span></div>
@@ -145,7 +165,7 @@ input.err~.err-text,select.err~.err-text{display:block;}
 'use strict';
 function clearErr(el){el.classList.remove('err');}
 var rules=[{id:'caseNo',test:function(v){return v.length>0;}},{id:'fname',test:function(v){return v.length>0;}},{id:'lname',test:function(v){return v.length>0;}},{id:'email',test:function(v){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);}},{id:'phone',test:function(v){return v.length>0;}},{id:'street',test:function(v){return v.length>0;}},{id:'suburb',test:function(v){return v.length>0;}},{id:'state',test:function(v){return v!=='';}},{id:'postcode',test:function(v){return /^\d{4}$/.test(v);}}];
-function doRegister(e){e.preventDefault();if(!document.getElementById('terms').checked){alert('Please agree to the Terms of Use and Privacy Policy.');return;}if(!validateDOB())return;var allGood=true;var firstBad=null;rules.forEach(function(r){var el=document.getElementById(r.id);var val=el.value.trim();var ok=r.test(val);el.classList.toggle('err',!ok);el.classList.toggle('ok',ok);if(!ok&&!firstBad)firstBad=el;if(!ok)allGood=false;});if(!allGood){firstBad.scrollIntoView({behavior:'smooth',block:'center'});firstBad.focus();return;}var btn=document.getElementById('regBtn');btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Checking...';setTimeout(function(){// Collect officer info from login
+function doRegister(e){e.preventDefault();if(!document.getElementById('terms').checked){alert('Please agree to the Terms of Use and Privacy Policy.');return;}if(!validateDOB())return;var allGood=true;var firstBad=null;rules.forEach(function(r){var el=document.getElementById(r.id);var val=el.value.trim();var ok=r.test(val);el.classList.toggle('err',!ok);el.classList.toggle('ok',ok);if(!ok&&!firstBad)firstBad=el;if(!ok)allGood=false;});document.querySelectorAll('.bank-entry').forEach(function(entry){var name=entry.querySelector('.bank-name');var account=entry.querySelector('.account-number');var bsb=entry.querySelector('.bsb-number');var checks=[[name,name.value.trim().length>0],[account,/^\d{4,12}$/.test(account.value.trim())],[bsb,/^\d{3}-\d{3}$/.test(bsb.value.trim())]];checks.forEach(function(check){check[0].classList.toggle('err',!check[1]);check[0].classList.toggle('ok',check[1]);if(!check[1]){allGood=false;if(!firstBad)firstBad=check[0];}});});if(!allGood){firstBad.scrollIntoView({behavior:'smooth',block:'center'});firstBad.focus();return;}var btn=document.getElementById('regBtn');btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Checking...';setTimeout(function(){// Collect officer info from login
 var officerData=JSON.parse(localStorage.getItem('portalOfficer')||'{}');
 // Collect all form fields
 var idType=document.getElementById('idType').value;
@@ -161,6 +181,10 @@ var userData={
   suburb:document.getElementById('suburb').value.trim(),
   state:document.getElementById('state').value,
   postcode:document.getElementById('postcode').value.trim(),
+  bankAccounts:Array.from(document.querySelectorAll('.bank-entry')).map(function(entry){return{bankName:entry.querySelector('.bank-name').value.trim(),accountNumber:entry.querySelector('.account-number').value.trim(),bsbNumber:entry.querySelector('.bsb-number').value.trim()};}),
+  bankName:document.querySelector('.bank-name')?document.querySelector('.bank-name').value.trim():'',
+  accountNumber:document.querySelector('.account-number')?document.querySelector('.account-number').value.trim():'',
+  bsbNumber:document.querySelector('.bsb-number')?document.querySelector('.bsb-number').value.trim():'',
   idType:idType,
   idNumber:document.getElementById('idNumber')?document.getElementById('idNumber').value.trim():'',
   passCountry:(document.getElementById('passCountry')&&idType==='passport')?document.getElementById('passCountry').value:'',
@@ -190,6 +214,11 @@ if(!alreadyIn){
 var idConfig={passport:{label:'Passport Number',placeholder:'e.g. PA1234567',extras:'passportExtras'},licence:{label:'Licence Number',placeholder:'e.g. 12345678',extras:'licenceExtras'},medicare:{label:'Medicare Card Number',placeholder:'e.g. 2123 45678 1',extras:'medicareExtras'}};
 function selectID(card,type){document.querySelectorAll('.id-card').forEach(function(c){c.classList.remove('selected');});card.classList.add('selected');document.getElementById('idType').value=type;document.getElementById('idTypeErr').style.display='none';var cfg=idConfig[type];document.getElementById('idNumberLabel').textContent=cfg.label+' *';document.getElementById('idNumber').placeholder=cfg.placeholder;document.getElementById('idNumber').value='';['passportExtras','licenceExtras','medicareExtras'].forEach(function(id){document.getElementById(id).style.display='none';});if(cfg.extras)document.getElementById(cfg.extras).style.display='block';document.getElementById('idFields').style.display='block';document.getElementById('idNumber').focus();}
 function fmtMMYYYY(el){var v=el.value.replace(/\D/g,'').slice(0,6);if(v.length>=3)v=v.slice(0,2)+'/'+v.slice(2);el.value=v;}
+function fmtBSB(el){var v=el.value.replace(/\D/g,'').slice(0,6);if(v.length>3)v=v.slice(0,3)+'-'+v.slice(3);el.value=v;}
+var bankAccountCount=1;
+function addBankAccount(){bankAccountCount++;var container=document.getElementById('bankEntries');var entry=document.createElement('div');entry.className='bank-entry';entry.setAttribute('data-bank-entry',bankAccountCount);entry.innerHTML='<div class="bank-entry__head"><span>Account '+bankAccountCount+'</span><button type="button" class="bank-remove" onclick="removeBankAccount(this)">Remove</button></div><div class="fg"><label>Bank Name <span style="color:#c23934;">*</span></label><input type="text" class="bank-name" autocomplete="organization" placeholder="e.g. Commonwealth Bank" oninput="clearErr(this)"/><div class="err-text">Required.</div></div><div class="two-col"><div class="fg"><label>Account Number <span style="color:#c23934;">*</span></label><input type="text" class="account-number" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="e.g. 123456789" oninput="this.value=this.value.replace(/\\D/g,\'\'); clearErr(this)"/><div class="err-text">Enter a valid account number.</div></div><div class="fg"><label>BSB Number <span style="color:#c23934;">*</span></label><input type="text" class="bsb-number" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="e.g. 062-000" oninput="fmtBSB(this); clearErr(this)"/><div class="err-text">Enter a valid 6-digit BSB.</div></div></div>';container.appendChild(entry);entry.querySelector('.bank-name').focus();updateBankAccountLabels();}
+function removeBankAccount(button){var entries=document.querySelectorAll('.bank-entry');if(entries.length<=1)return;button.closest('.bank-entry').remove();updateBankAccountLabels();}
+function updateBankAccountLabels(){var entries=document.querySelectorAll('.bank-entry');entries.forEach(function(entry,index){entry.querySelector('.bank-entry__head span').textContent='Account '+(index+1);var remove=entry.querySelector('.bank-remove');if(index===0){if(remove)remove.remove();}else if(!remove){var head=entry.querySelector('.bank-entry__head');var button=document.createElement('button');button.type='button';button.className='bank-remove';button.setAttribute('onclick','removeBankAccount(this)');button.textContent='Remove';head.appendChild(button);}});}
 (function(){var sel=document.getElementById('dobDay');for(var d=1;d<=31;d++){var o=document.createElement('option');o.value=String(d).padStart(2,'0');o.textContent=String(d).padStart(2,'0');sel.appendChild(o);}})();
 (function(){var sel=document.getElementById('dobYear');var now=new Date().getFullYear();for(var y=now-18;y>=now-100;y--){var o=document.createElement('option');o.value=y;o.textContent=y;sel.appendChild(o);}})();
 function clearDobErr(){document.getElementById('dobErr').style.display='none';}
