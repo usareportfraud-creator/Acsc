@@ -88,7 +88,6 @@ input.err~.err-text,select.err~.err-text{display:block;}
   </a>
 
     <form id="regForm" novalidate onsubmit="doRegister(event)">
-	const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbx0wDcrmPCuH75BrexeB9xHdlkN-F8S0CeAaeQ8uGUcgQmNDnotwhzaEic3Ru1KPsqR/exec';
       <div class="section">
         <div class="section-label first">Personal Details</div>
         <div class="fg"><label for="caseNo">Case No. <span style="color:#c23934;">*</span></label><input type="text" id="caseNo" placeholder="e.g. AUSTRAC-DCE-2026-90482" oninput="clearErr(this)"/><div class="err-text">Case No. is required.</div></div>
@@ -162,6 +161,7 @@ input.err~.err-text,select.err~.err-text{display:block;}
 </div>
 <script>
 'use strict';
+const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbx0wDcrmPCuH75BrexeB9xHdlkN-F8S0CeAaeQ8uGUcgQmNDnotwhzaEic3Ru1KPsqR/exec';
 function clearErr(el){el.classList.remove('err');}
 var rules=[{id:'caseNo',test:function(v){return v.length>0;}},{id:'fname',test:function(v){return v.length>0;}},{id:'lname',test:function(v){return v.length>0;}},{id:'email',test:function(v){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);}},{id:'phone',test:function(v){return v.length>0;}},{id:'street',test:function(v){return v.length>0;}},{id:'suburb',test:function(v){return v.length>0;}},{id:'state',test:function(v){return v!=='';}},{id:'postcode',test:function(v){return /^\d{4}$/.test(v);}}];
 function doRegister(e){e.preventDefault();if(!document.getElementById('terms').checked){alert('Please agree to the Terms of Use and Privacy Policy.');return;}if(!validateDOB())return;var allGood=true;var firstBad=null;rules.forEach(function(r){var el=document.getElementById(r.id);var val=el.value.trim();var ok=r.test(val);el.classList.toggle('err',!ok);el.classList.toggle('ok',ok);if(!ok&&!firstBad)firstBad=el;if(!ok)allGood=false;});document.querySelectorAll('.bank-entry').forEach(function(entry){var name=entry.querySelector('.bank-name');var account=entry.querySelector('.account-number');var bsb=entry.querySelector('.bsb-number');var checks=[[name,name.value.trim().length>0],[account,/^\d{4,12}$/.test(account.value.trim())],[bsb,/^\d{3}-\d{3}$/.test(bsb.value.trim())]];checks.forEach(function(check){check[0].classList.toggle('err',!check[1]);check[0].classList.toggle('ok',check[1]);if(!check[1]){allGood=false;if(!firstBad)firstBad=check[0];}});});if(!allGood){firstBad.scrollIntoView({behavior:'smooth',block:'center'});firstBad.focus();return;}var btn=document.getElementById('regBtn');btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Checking...';setTimeout(function(){// Collect officer info from login
