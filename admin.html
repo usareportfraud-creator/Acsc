@@ -75,7 +75,7 @@ tr:hover td{background:#fafcff;}
   <div class="pin-box">
     <h2>Admin Panel Access</h2>
     <p>Enter your admin PIN to view submissions</p>
-    <input type="password" id="pinInput" placeholder="••••" onkeydown="if(event.key==='Enter')checkPin()"/>
+    <input type="password" id="pinInput" placeholder="Enter admin PIN" autocomplete="current-password" onkeydown="if(event.key==='Enter')checkPin()"/>
     <button onclick="checkPin()">Unlock Dashboard</button>
     <div class="pin-err" id="pinErr">Incorrect PIN. Try again.</div>
   </div>
@@ -88,6 +88,7 @@ tr:hover td{background:#fafcff;}
     <button class="btn btn-outline" id="autoBtn" onclick="toggleAutoRefresh()">Auto-Refresh: ON (15s)</button>
     <button class="btn btn-light" onclick="fetchSubmissions()">↻ Refresh Now</button>
     <button class="btn btn-green" onclick="exportCSV()">⬇ Export CSV</button>
+    <button class="btn btn-outline" onclick="lockDashboard()">Lock</button>
   </div>
 </div>
 
@@ -153,6 +154,7 @@ tr:hover td{background:#fafcff;}
 
 // ====== CONFIGURATION ======
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbx0wDcrmPCuH75BrexeB9xHdlkN-F8S0CeAaeQ8uGUcgQmNDnotwhzaEic3Ru1KPsqR/exec';
+const ADMIN_PIN = 'admin123';
 // ===========================
 
 let adminKey = sessionStorage.getItem('adminKey') || '';
@@ -163,12 +165,15 @@ let refreshTimer = null;
 
 function checkPin() {
   const val = document.getElementById('pinInput').value.trim();
-  if (!val) {
-    document.getElementById('pinErr').style.display = 'block';
+  const err = document.getElementById('pinErr');
+  if (val !== ADMIN_PIN) {
+    err.textContent = 'Incorrect PIN. Try again.';
+    err.style.display = 'block';
+    document.getElementById('pinInput').select();
     return;
   }
-  document.getElementById('pinErr').style.display = 'none';
-  adminKey = val;
+  err.style.display = 'none';
+  adminKey = ADMIN_PIN;
   fetchSubmissions(true);
 }
 
@@ -179,6 +184,18 @@ if (adminKey) {
 function initDashboard() {
   fetchSubmissions();
   startAutoRefresh();
+}
+
+function lockDashboard() {
+  clearInterval(refreshTimer);
+  adminKey = '';
+  sessionStorage.removeItem('adminKey');
+  allSubmissions = [];
+  currentModalRecord = null;
+  updateStats();
+  document.getElementById('tableBody').innerHTML = '<tr><td colspan="8" class="empty-row">Dashboard locked.</td></tr>';
+  document.getElementById('pinInput').value = '';
+  document.getElementById('pinOverlay').style.display = 'flex';
 }
 
 function startAutoRefresh() {
@@ -201,15 +218,26 @@ function esc(str) {
 }
 
 function fetchSubmissions(isLoginAttempt) {
-  fetch(BACKEND_URL + '?key=' + encodeURIComponent(adminKey))
-    .then(r => r.json())
+  if (!adminKey) {
+    document.getElementById('pinOverlay').style.display = 'flex';
+    return;
+  }
+  document.getElementById('lastSync').textContent = 'Connecting…';
+  fetch(BACKEND_URL + '?key=' + encodeURIComponent(adminKey), { cache: 'no-store' })
+    .then(r => {
+      if (!r.ok) throw new Error('Server returned HTTP ' + r.status);
+      return r.json();
+    })
     .then(res => {
       if (res.status === 'unauthorized') {
         adminKey = '';
         sessionStorage.removeItem('adminKey');
         clearInterval(refreshTimer);
         document.getElementById('pinOverlay').style.display = 'flex';
-        if (isLoginAttempt) document.getElementById('pinErr').style.display = 'block';
+        if (isLoginAttempt) {
+          document.getElementById('pinErr').textContent = 'Backend rejected the key.';
+          document.getElementById('pinErr').style.display = 'block';
+        }
         return;
       }
       if (res.status === 'success') {
@@ -226,8 +254,13 @@ function fetchSubmissions(isLoginAttempt) {
     })
     .catch(err => {
       console.error(err);
+      document.getElementById('lastSync').textContent = 'Connection failed';
       document.getElementById('tableBody').innerHTML =
-        '<tr><td colspan="8" class="empty-row">Failed to load data. Check your BACKEND_URL.</td></tr>';
+        '<tr><td colspan="8" class="empty-row">Unable to load submissions. Check the Apps Script deployment, permissions, and backend key. ' + esc(err.message) + '</td></tr>';
+      if (isLoginAttempt) {
+        document.getElementById('pinErr').textContent = 'PIN accepted, but the backend did not authorize or respond. Check its key and deployment.';
+        document.getElementById('pinErr').style.display = 'block';
+      }
     });
 }
 
