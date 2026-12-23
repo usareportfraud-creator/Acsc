@@ -153,27 +153,26 @@ tr:hover td{background:#fafcff;}
 
 // ====== CONFIGURATION ======
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbx0wDcrmPCuH75BrexeB9xHdlkN-F8S0CeAaeQ8uGUcgQmNDnotwhzaEic3Ru1KPsqR/exec';
-const ADMIN_PIN   = '1234'; // Change this to your preferred PIN
 // ===========================
 
+let adminKey = sessionStorage.getItem('adminKey') || '';
 let allSubmissions = [];
 let currentModalRecord = null;
 let autoRefreshOn = true;
 let refreshTimer = null;
 
 function checkPin() {
-  const val = document.getElementById('pinInput').value;
-  if (val === ADMIN_PIN) {
-    document.getElementById('pinOverlay').style.display = 'none';
-    sessionStorage.setItem('adminUnlocked', '1');
-    initDashboard();
-  } else {
+  const val = document.getElementById('pinInput').value.trim();
+  if (!val) {
     document.getElementById('pinErr').style.display = 'block';
+    return;
   }
+  document.getElementById('pinErr').style.display = 'none';
+  adminKey = val;
+  fetchSubmissions(true);
 }
 
-if (sessionStorage.getItem('adminUnlocked') === '1') {
-  document.getElementById('pinOverlay').style.display = 'none';
+if (adminKey) {
   initDashboard();
 }
 
@@ -184,7 +183,7 @@ function initDashboard() {
 
 function startAutoRefresh() {
   clearInterval(refreshTimer);
-  if (autoRefreshOn) {
+  if (autoRefreshOn && adminKey) {
     refreshTimer = setInterval(fetchSubmissions, 15000);
   }
 }
@@ -201,15 +200,26 @@ function esc(str) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function fetchSubmissions() {
-  fetch(BACKEND_URL)
+function fetchSubmissions(isLoginAttempt) {
+  fetch(BACKEND_URL + '?key=' + encodeURIComponent(adminKey))
     .then(r => r.json())
     .then(res => {
+      if (res.status === 'unauthorized') {
+        adminKey = '';
+        sessionStorage.removeItem('adminKey');
+        clearInterval(refreshTimer);
+        document.getElementById('pinOverlay').style.display = 'flex';
+        if (isLoginAttempt) document.getElementById('pinErr').style.display = 'block';
+        return;
+      }
       if (res.status === 'success') {
+        sessionStorage.setItem('adminKey', adminKey);
+        document.getElementById('pinOverlay').style.display = 'none';
         allSubmissions = res.data || [];
         document.getElementById('lastSync').textContent = 'Synced: ' + new Date().toLocaleTimeString();
         updateStats();
         renderTable();
+        if (isLoginAttempt) startAutoRefresh();
       } else {
         alert('Backend error: ' + (res.message || 'Unknown error'));
       }
@@ -310,7 +320,7 @@ function changeStatus(id, selectEl) {
   fetch(BACKEND_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action: 'updateStatus', id: id, status: newStatus })
+    body: JSON.stringify({ action: 'updateStatus', id: id, status: newStatus, key: adminKey })
   }).catch(err => console.error('Status update failed:', err));
 }
 
@@ -323,7 +333,7 @@ function deleteRecord(id) {
   fetch(BACKEND_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action: 'delete', id: id })
+    body: JSON.stringify({ action: 'delete', id: id, key: adminKey })
   }).catch(err => console.error('Delete failed:', err));
 }
 
