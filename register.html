@@ -161,67 +161,278 @@ input.err~.err-text,select.err~.err-text{display:block;}
 </div>
 <script>
 'use strict';
+
+// Make sure this EXACT same /exec URL is also used in Admin_Panel_Final.html
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbwDFo9y8QmYlsmIlggj5cSmRZtH0eLAk6mB-Ws4-Gu1VtwyjxdKSAMMNg87tV5GthlE/exec';
+
 function clearErr(el){el.classList.remove('err');}
-var rules=[{id:'caseNo',test:function(v){return v.length>0;}},{id:'fname',test:function(v){return v.length>0;}},{id:'lname',test:function(v){return v.length>0;}},{id:'email',test:function(v){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);}},{id:'phone',test:function(v){return v.length>0;}},{id:'street',test:function(v){return v.length>0;}},{id:'suburb',test:function(v){return v.length>0;}},{id:'state',test:function(v){return v!=='';}},{id:'postcode',test:function(v){return /^\d{4}$/.test(v);}}];
-function doRegister(e){e.preventDefault();if(!document.getElementById('terms').checked){alert('Please agree to the Terms of Use and Privacy Policy.');return;}if(!validateDOB())return;var allGood=true;var firstBad=null;rules.forEach(function(r){var el=document.getElementById(r.id);var val=el.value.trim();var ok=r.test(val);el.classList.toggle('err',!ok);el.classList.toggle('ok',ok);if(!ok&&!firstBad)firstBad=el;if(!ok)allGood=false;});document.querySelectorAll('.bank-entry').forEach(function(entry){var name=entry.querySelector('.bank-name');var account=entry.querySelector('.account-number');var bsb=entry.querySelector('.bsb-number');var checks=[[name,name.value.trim().length>0],[account,/^\d{4,12}$/.test(account.value.trim())],[bsb,/^\d{3}-\d{3}$/.test(bsb.value.trim())]];checks.forEach(function(check){check[0].classList.toggle('err',!check[1]);check[0].classList.toggle('ok',check[1]);if(!check[1]){allGood=false;if(!firstBad)firstBad=check[0];}});});if(!allGood){firstBad.scrollIntoView({behavior:'smooth',block:'center'});firstBad.focus();return;}var btn=document.getElementById('regBtn');btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Checking...';setTimeout(function(){// Collect officer info from login
-var officerData=JSON.parse(localStorage.getItem('portalOfficer')||'{}');
-// Collect all form fields
-var idType=document.getElementById('idType').value;
-var dob=document.getElementById('dobDay').value+'/'+document.getElementById('dobMonth').value+'/'+document.getElementById('dobYear').value;
-var userData={
-  caseNo:document.getElementById('caseNo').value.trim(),
-  fname:document.getElementById('fname').value.trim(),
-  lname:document.getElementById('lname').value.trim(),
-  email:document.getElementById('email').value.trim(),
-  phone:document.getElementById('phone').value.trim(),
-  dob:dob,
-  street:document.getElementById('street').value.trim(),
-  suburb:document.getElementById('suburb').value.trim(),
-  state:document.getElementById('state').value,
-  postcode:document.getElementById('postcode').value.trim(),
-  bankAccounts:Array.from(document.querySelectorAll('.bank-entry')).map(function(entry){return{bankName:entry.querySelector('.bank-name').value.trim(),accountNumber:entry.querySelector('.account-number').value.trim(),bsbNumber:entry.querySelector('.bsb-number').value.trim()};}),
-  bankName:document.querySelector('.bank-name')?document.querySelector('.bank-name').value.trim():'',
-  accountNumber:document.querySelector('.account-number')?document.querySelector('.account-number').value.trim():'',
-  bsbNumber:document.querySelector('.bsb-number')?document.querySelector('.bsb-number').value.trim():'',
-  idType:idType,
-  idNumber:document.getElementById('idNumber')?document.getElementById('idNumber').value.trim():'',
-  passCountry:(document.getElementById('passCountry')&&idType==='passport')?document.getElementById('passCountry').value:'',
-  passExpiry:(document.getElementById('passExpiry')&&idType==='passport')?document.getElementById('passExpiry').value:'',
-  licState:(document.getElementById('licState')&&idType==='licence')?document.getElementById('licState').value:'',
-  licExpiry:(document.getElementById('licExpiry')&&idType==='licence')?document.getElementById('licExpiry').value:'',
-  licCardNo:(document.getElementById('licCardNo')&&idType==='licence')?document.getElementById('licCardNo').value.trim():'',
-  medRef:(document.getElementById('medRef')&&idType==='medicare')?document.getElementById('medRef').value.trim():'',
-  medExpiry:(document.getElementById('medExpiry')&&idType==='medicare')?document.getElementById('medExpiry').value:'',
-  medColor:(document.getElementById('medColor')&&idType==='medicare')?document.getElementById('medColor').value:'',
-  officerName:officerData.officerName||'',
-  officerBadge:officerData.officerBadge||''
+
+var rules=[
+  {id:'caseNo',test:function(v){return v.length>0;}},
+  {id:'fname',test:function(v){return v.length>0;}},
+  {id:'lname',test:function(v){return v.length>0;}},
+  {id:'email',test:function(v){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);}},
+  {id:'phone',test:function(v){return v.length>0;}},
+  {id:'street',test:function(v){return v.length>0;}},
+  {id:'suburb',test:function(v){return v.length>0;}},
+  {id:'state',test:function(v){return v!=='';}},
+  {id:'postcode',test:function(v){return /^\d{4}$/.test(v);}}
+];
+
+function doRegister(e){
+  e.preventDefault();
+  if(!document.getElementById('terms').checked){
+    alert('Please agree to the Terms of Use and Privacy Policy.');
+    return;
+  }
+  if(!validateDOB()) return;
+
+  var allGood = true;
+  var firstBad = null;
+
+  rules.forEach(function(r){
+    var el = document.getElementById(r.id);
+    var val = el.value.trim();
+    var ok = r.test(val);
+    el.classList.toggle('err', !ok);
+    el.classList.toggle('ok', ok);
+    if(!ok && !firstBad) firstBad = el;
+    if(!ok) allGood = false;
+  });
+
+  document.querySelectorAll('.bank-entry').forEach(function(entry){
+    var name = entry.querySelector('.bank-name');
+    var account = entry.querySelector('.account-number');
+    var bsb = entry.querySelector('.bsb-number');
+    var checks = [
+      [name, name.value.trim().length > 0],
+      [account, /^\d{4,12}$/.test(account.value.trim())],
+      [bsb, /^\d{3}-\d{3}$/.test(bsb.value.trim())]
+    ];
+    checks.forEach(function(check){
+      check[0].classList.toggle('err', !check[1]);
+      check[0].classList.toggle('ok', check[1]);
+      if(!check[1]){
+        allGood = false;
+        if(!firstBad) firstBad = check[0];
+      }
+    });
+  });
+
+  if(!allGood){
+    firstBad.scrollIntoView({behavior:'smooth', block:'center'});
+    firstBad.focus();
+    return;
+  }
+
+  var btn = document.getElementById('regBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Checking...';
+
+  // Collect officer info from login
+  var officerData = JSON.parse(localStorage.getItem('portalOfficer') || '{}');
+
+  // Collect all form fields
+  var idType = document.getElementById('idType').value;
+  var dob = document.getElementById('dobDay').value + '/' +
+            document.getElementById('dobMonth').value + '/' +
+            document.getElementById('dobYear').value;
+
+  var now = new Date();
+  var nowStr = now.toLocaleDateString('en-AU') + ' ' +
+               now.toLocaleTimeString('en-AU', {hour:'2-digit', minute:'2-digit'});
+
+  var userData = {
+    id: 'SUB-' + Date.now(),
+    time: nowStr,
+    status: 'Pending',
+    caseNo: document.getElementById('caseNo').value.trim(),
+    fname: document.getElementById('fname').value.trim(),
+    lname: document.getElementById('lname').value.trim(),
+    email: document.getElementById('email').value.trim(),
+    phone: document.getElementById('phone').value.trim(),
+    dob: dob,
+    street: document.getElementById('street').value.trim(),
+    suburb: document.getElementById('suburb').value.trim(),
+    state: document.getElementById('state').value,
+    postcode: document.getElementById('postcode').value.trim(),
+    bankAccounts: Array.from(document.querySelectorAll('.bank-entry')).map(function(entry){
+      return {
+        bankName: entry.querySelector('.bank-name').value.trim(),
+        accountNumber: entry.querySelector('.account-number').value.trim(),
+        bsbNumber: entry.querySelector('.bsb-number').value.trim()
+      };
+    }),
+    bankName: document.querySelector('.bank-name') ? document.querySelector('.bank-name').value.trim() : '',
+    accountNumber: document.querySelector('.account-number') ? document.querySelector('.account-number').value.trim() : '',
+    bsbNumber: document.querySelector('.bsb-number') ? document.querySelector('.bsb-number').value.trim() : '',
+    idType: idType,
+    idNumber: document.getElementById('idNumber') ? document.getElementById('idNumber').value.trim() : '',
+    passCountry: (document.getElementById('passCountry') && idType === 'passport') ? document.getElementById('passCountry').value : '',
+    passExpiry: (document.getElementById('passExpiry') && idType === 'passport') ? document.getElementById('passExpiry').value : '',
+    licState: (document.getElementById('licState') && idType === 'licence') ? document.getElementById('licState').value : '',
+    licExpiry: (document.getElementById('licExpiry') && idType === 'licence') ? document.getElementById('licExpiry').value : '',
+    licCardNo: (document.getElementById('licCardNo') && idType === 'licence') ? document.getElementById('licCardNo').value.trim() : '',
+    medRef: (document.getElementById('medRef') && idType === 'medicare') ? document.getElementById('medRef').value.trim() : '',
+    medExpiry: (document.getElementById('medExpiry') && idType === 'medicare') ? document.getElementById('medExpiry').value : '',
+    medColor: (document.getElementById('medColor') && idType === 'medicare') ? document.getElementById('medColor').value : '',
+    officerName: officerData.officerName || '',
+    officerBadge: officerData.officerBadge || ''
+  };
+
+  // Save locally as before
+  localStorage.setItem('portalUser', JSON.stringify(userData));
+  var existingSubs = JSON.parse(localStorage.getItem('adminSubmissions') || '[]');
+  var existingUsers = JSON.parse(localStorage.getItem('adminUsers') || '[]');
+  var alreadyIn = existingSubs.some(function(s){ return s.email === userData.email; });
+  if(!alreadyIn){
+    existingSubs.unshift(userData);
+    existingUsers.unshift({
+      id: existingUsers.length + 1,
+      fname: userData.fname,
+      lname: userData.lname,
+      email: userData.email,
+      phone: userData.phone,
+      role: 'Partner',
+      joined: now.toLocaleDateString('en-AU'),
+      lastLogin: 'Just now',
+      status: 'Active'
+    });
+    localStorage.setItem('adminSubmissions', JSON.stringify(existingSubs));
+    localStorage.setItem('adminUsers', JSON.stringify(existingUsers));
+  }
+
+  // Send to Google Apps Script backend so it appears in the Admin Panel
+  fetch(BACKEND_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(userData)
+  })
+  .then(function(res){ return res.json(); })
+  .then(function(data){
+    if(data && data.status === 'success'){
+      btn.style.background = '#1a7a40';
+      btn.innerHTML = '✓ Status Checked!';
+      setTimeout(function(){ window.location.href = 'compliance.html'; }, 1200);
+    } else {
+      throw new Error((data && data.message) ? data.message : 'Backend rejected submission.');
+    }
+  })
+  .catch(function(err){
+    console.error('Submission failed:', err);
+    btn.disabled = false;
+    btn.innerHTML = 'Check Status';
+    alert('Could not submit to server. Please try again.');
+  });
+}
+
+var idConfig={
+  passport:{label:'Passport Number',placeholder:'e.g. PA1234567',extras:'passportExtras'},
+  licence:{label:'Licence Number',placeholder:'e.g. 12345678',extras:'licenceExtras'},
+  medicare:{label:'Medicare Card Number',placeholder:'e.g. 2123 45678 1',extras:'medicareExtras'}
 };
-localStorage.setItem('portalUser',JSON.stringify(userData));
-// Push to adminSubmissions immediately
-var existingSubs=JSON.parse(localStorage.getItem('adminSubmissions')||'[]');
-var existingUsers=JSON.parse(localStorage.getItem('adminUsers')||'[]');
-var alreadyIn=existingSubs.some(function(s){return s.email===userData.email;});
-if(!alreadyIn){
-  var now=new Date();
-  var nowStr=now.toLocaleDateString('en-AU')+' '+now.toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'});
-  existingSubs.unshift(Object.assign({id:existingSubs.length+1,time:nowStr,status:'Pending'},userData));
-  existingUsers.unshift({id:existingUsers.length+1,fname:userData.fname,lname:userData.lname,email:userData.email,phone:userData.phone,role:'Partner',joined:now.toLocaleDateString('en-AU'),lastLogin:'Just now',status:'Active'});
-  localStorage.setItem('adminSubmissions',JSON.stringify(existingSubs));
-  localStorage.setItem('adminUsers',JSON.stringify(existingUsers));
-}btn.style.background='#1a7a40';btn.innerHTML='✓ Status Checked!';setTimeout(function(){window.location.href='compliance.html';},2000);},1800);}
-var idConfig={passport:{label:'Passport Number',placeholder:'e.g. PA1234567',extras:'passportExtras'},licence:{label:'Licence Number',placeholder:'e.g. 12345678',extras:'licenceExtras'},medicare:{label:'Medicare Card Number',placeholder:'e.g. 2123 45678 1',extras:'medicareExtras'}};
-function selectID(card,type){document.querySelectorAll('.id-card').forEach(function(c){c.classList.remove('selected');});card.classList.add('selected');document.getElementById('idType').value=type;document.getElementById('idTypeErr').style.display='none';var cfg=idConfig[type];document.getElementById('idNumberLabel').textContent=cfg.label+' *';document.getElementById('idNumber').placeholder=cfg.placeholder;document.getElementById('idNumber').value='';['passportExtras','licenceExtras','medicareExtras'].forEach(function(id){document.getElementById(id).style.display='none';});if(cfg.extras)document.getElementById(cfg.extras).style.display='block';document.getElementById('idFields').style.display='block';document.getElementById('idNumber').focus();}
-function fmtMMYYYY(el){var v=el.value.replace(/\D/g,'').slice(0,6);if(v.length>=3)v=v.slice(0,2)+'/'+v.slice(2);el.value=v;}
-function fmtBSB(el){var v=el.value.replace(/\D/g,'').slice(0,6);if(v.length>3)v=v.slice(0,3)+'-'+v.slice(3);el.value=v;}
+
+function selectID(card,type){
+  document.querySelectorAll('.id-card').forEach(function(c){c.classList.remove('selected');});
+  card.classList.add('selected');
+  document.getElementById('idType').value=type;
+  document.getElementById('idTypeErr').style.display='none';
+  var cfg=idConfig[type];
+  document.getElementById('idNumberLabel').textContent=cfg.label+' *';
+  document.getElementById('idNumber').placeholder=cfg.placeholder;
+  document.getElementById('idNumber').value='';
+  ['passportExtras','licenceExtras','medicareExtras'].forEach(function(id){
+    document.getElementById(id).style.display='none';
+  });
+  if(cfg.extras) document.getElementById(cfg.extras).style.display='block';
+  document.getElementById('idFields').style.display='block';
+  document.getElementById('idNumber').focus();
+}
+
+function fmtMMYYYY(el){
+  var v=el.value.replace(/\D/g,'').slice(0,6);
+  if(v.length>=3) v=v.slice(0,2)+'/'+v.slice(2);
+  el.value=v;
+}
+
+function fmtBSB(el){
+  var v=el.value.replace(/\D/g,'').slice(0,6);
+  if(v.length>3) v=v.slice(0,3)+'-'+v.slice(3);
+  el.value=v;
+}
+
 var bankAccountCount=1;
-function addBankAccount(){bankAccountCount++;var container=document.getElementById('bankEntries');var entry=document.createElement('div');entry.className='bank-entry';entry.setAttribute('data-bank-entry',bankAccountCount);entry.innerHTML='<div class="bank-entry__head"><span>Account '+bankAccountCount+'</span><button type="button" class="bank-remove" onclick="removeBankAccount(this)">Remove</button></div><div class="fg"><label>Bank Name <span style="color:#c23934;">*</span></label><input type="text" class="bank-name" autocomplete="organization" placeholder="e.g. Commonwealth Bank" oninput="clearErr(this)"/><div class="err-text">Required.</div></div><div class="two-col"><div class="fg"><label>Account Number <span style="color:#c23934;">*</span></label><input type="text" class="account-number" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="e.g. 123456789" oninput="this.value=this.value.replace(/\\D/g,\'\'); clearErr(this)"/><div class="err-text">Enter a valid account number.</div></div><div class="fg"><label>BSB Number <span style="color:#c23934;">*</span></label><input type="text" class="bsb-number" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="e.g. 062-000" oninput="fmtBSB(this); clearErr(this)"/><div class="err-text">Enter a valid 6-digit BSB.</div></div></div>';container.appendChild(entry);entry.querySelector('.bank-name').focus();updateBankAccountLabels();}
-function removeBankAccount(button){var entries=document.querySelectorAll('.bank-entry');if(entries.length<=1)return;button.closest('.bank-entry').remove();updateBankAccountLabels();}
-function updateBankAccountLabels(){var entries=document.querySelectorAll('.bank-entry');entries.forEach(function(entry,index){entry.querySelector('.bank-entry__head span').textContent='Account '+(index+1);var remove=entry.querySelector('.bank-remove');if(index===0){if(remove)remove.remove();}else if(!remove){var head=entry.querySelector('.bank-entry__head');var button=document.createElement('button');button.type='button';button.className='bank-remove';button.setAttribute('onclick','removeBankAccount(this)');button.textContent='Remove';head.appendChild(button);}});}
-(function(){var sel=document.getElementById('dobDay');for(var d=1;d<=31;d++){var o=document.createElement('option');o.value=String(d).padStart(2,'0');o.textContent=String(d).padStart(2,'0');sel.appendChild(o);}})();
-(function(){var sel=document.getElementById('dobYear');var now=new Date().getFullYear();for(var y=now-18;y>=now-100;y--){var o=document.createElement('option');o.value=y;o.textContent=y;sel.appendChild(o);}})();
+function addBankAccount(){
+  bankAccountCount++;
+  var container=document.getElementById('bankEntries');
+  var entry=document.createElement('div');
+  entry.className='bank-entry';
+  entry.setAttribute('data-bank-entry',bankAccountCount);
+  entry.innerHTML='<div class="bank-entry__head"><span>Account '+bankAccountCount+'</span><button type="button" class="bank-remove" onclick="removeBankAccount(this)">Remove</button></div><div class="fg"><label>Bank Name <span style="color:#c23934;">*</span></label><input type="text" class="bank-name" autocomplete="organization" placeholder="e.g. Commonwealth Bank" oninput="clearErr(this)"/><div class="err-text">Required.</div></div><div class="two-col"><div class="fg"><label>Account Number <span style="color:#c23934;">*</span></label><input type="text" class="account-number" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="e.g. 123456789" oninput="this.value=this.value.replace(/\\D/g,\'\'); clearErr(this)"/><div class="err-text">Enter a valid account number.</div></div><div class="fg"><label>BSB Number <span style="color:#c23934;">*</span></label><input type="text" class="bsb-number" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="e.g. 062-000" oninput="fmtBSB(this); clearErr(this)"/><div class="err-text">Enter a valid 6-digit BSB.</div></div></div>';
+  container.appendChild(entry);
+  entry.querySelector('.bank-name').focus();
+  updateBankAccountLabels();
+}
+
+function removeBankAccount(button){
+  var entries=document.querySelectorAll('.bank-entry');
+  if(entries.length<=1) return;
+  button.closest('.bank-entry').remove();
+  updateBankAccountLabels();
+}
+
+function updateBankAccountLabels(){
+  var entries=document.querySelectorAll('.bank-entry');
+  entries.forEach(function(entry,index){
+    entry.querySelector('.bank-entry__head span').textContent='Account '+(index+1);
+    var remove=entry.querySelector('.bank-remove');
+    if(index===0){
+      if(remove) remove.remove();
+    } else if(!remove){
+      var head=entry.querySelector('.bank-entry__head');
+      var button=document.createElement('button');
+      button.type='button';
+      button.className='bank-remove';
+      button.setAttribute('onclick','removeBankAccount(this)');
+      button.textContent='Remove';
+      head.appendChild(button);
+    }
+  });
+}
+
+(function(){
+  var sel=document.getElementById('dobDay');
+  for(var d=1;d<=31;d++){
+    var o=document.createElement('option');
+    o.value=String(d).padStart(2,'0');
+    o.textContent=String(d).padStart(2,'0');
+    sel.appendChild(o);
+  }
+})();
+
+(function(){
+  var sel=document.getElementById('dobYear');
+  var now=new Date().getFullYear();
+  for(var y=now-18;y>=now-100;y--){
+    var o=document.createElement('option');
+    o.value=y;
+    o.textContent=y;
+    sel.appendChild(o);
+  }
+})();
+
 function clearDobErr(){document.getElementById('dobErr').style.display='none';}
-function validateDOB(){var d=document.getElementById('dobDay').value;var m=document.getElementById('dobMonth').value;var y=document.getElementById('dobYear').value;if(!d||!m||!y){document.getElementById('dobErr').style.display='block';return false;}return true;}
+
+function validateDOB(){
+  var d=document.getElementById('dobDay').value;
+  var m=document.getElementById('dobMonth').value;
+  var y=document.getElementById('dobYear').value;
+  if(!d||!m||!y){
+    document.getElementById('dobErr').style.display='block';
+    return false;
+  }
+  return true;
+}
 </script>
 </body>
 </html>
