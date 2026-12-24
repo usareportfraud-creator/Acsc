@@ -59,13 +59,18 @@ tr:hover td{background:#fafcff;}
 .modal-foot{padding:12px 18px;background:#f7f9fc;border-top:1px solid #e4e7ec;display:flex;justify-content:flex-end;gap:8px;}
 
 /* PIN Gate */
-.pin-overlay{position:fixed;inset:0;background:#1c3d6e;display:flex;align-items:center;justify-content:center;z-index:2000;}
-.pin-box{background:#fff;padding:28px 24px;border-radius:5px;width:100%;max-width:320px;text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.3);}
+.pin-overlay{position:fixed;inset:0;background:#1c3d6e;display:flex;align-items:center;justify-content:center;padding:16px;z-index:2000;}
+.pin-box{background:#fff;padding:28px 24px;border-radius:5px;width:100%;max-width:360px;text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.3);}
 .pin-box h2{font-size:16px;color:#1c3d6e;margin-bottom:6px;}
 .pin-box p{font-size:12px;color:#666;margin-bottom:14px;}
-.pin-box input{width:100%;padding:9px 12px;border:1px solid #ccc;border-radius:3px;font-size:15px;text-align:center;letter-spacing:4px;margin-bottom:10px;}
+.pin-box input[type="password"]{width:100%;padding:9px 12px;border:1px solid #ccc;border-radius:3px;font-size:15px;text-align:center;letter-spacing:4px;margin-bottom:10px;}
 .pin-box button{width:100%;padding:9px;background:#1c3d6e;color:#fff;border:none;border-radius:3px;font-weight:700;cursor:pointer;}
-.pin-err{color:#c23934;font-size:11.5px;margin-top:8px;display:none;}
+.pin-box button:hover{background:#142f57;}
+.pin-err{color:#c23934;font-size:11.5px;margin-top:10px;line-height:1.4;display:none;}
+.url-toggle{display:inline-block;margin-top:12px;font-size:11.5px;color:#1c3d6e;cursor:pointer;text-decoration:underline;}
+.url-config{display:none;margin-top:10px;text-align:left;}
+.url-config label{display:block;font-size:11px;font-weight:700;color:#444;margin-bottom:4px;}
+.url-config input{width:100%;padding:7px 9px;border:1px solid #ccc;border-radius:3px;font-size:11.5px;font-family:monospace;}
 </style>
 </head>
 <body>
@@ -78,6 +83,12 @@ tr:hover td{background:#fafcff;}
     <input type="password" id="pinInput" placeholder="Enter admin PIN" autocomplete="current-password" onkeydown="if(event.key==='Enter')checkPin()"/>
     <button onclick="checkPin()">Unlock Dashboard</button>
     <div class="pin-err" id="pinErr">Incorrect PIN. Try again.</div>
+
+    <span class="url-toggle" onclick="toggleUrlConfig()">Change Backend URL</span>
+    <div class="url-config" id="urlConfig">
+      <label for="backendUrlInput">Google Apps Script /exec URL:</label>
+      <input type="text" id="backendUrlInput" placeholder="https://script.google.com/macros/s/.../exec"/>
+    </div>
   </div>
 </div>
 
@@ -153,20 +164,34 @@ tr:hover td{background:#fafcff;}
 'use strict';
 
 // ====== CONFIGURATION ======
-// Paste your NEW Web App /exec URL here after deploying Code.gs:
-const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxqo86yRSEJfcewdSYJ1A9Uo6Vw2lvCuWDvvTvv2Y6jYGnxqcVjwty1EU830nw7cXPQ/exec';
+const DEFAULT_BACKEND_URL = 'https://script.google.com/macros/s/AKfycbwDFo9y8QmYlsmIlggj5cSmRZtH0eLAk6mB-Ws4-Gu1VtwyjxdKSAMMNg87tV5GthlE/exec';
 const ADMIN_PIN = 'admin123';
 // ===========================
 
+let backendUrl = localStorage.getItem('adminBackendUrl') || DEFAULT_BACKEND_URL;
 let adminKey = sessionStorage.getItem('adminKey') || '';
 let allSubmissions = [];
 let currentModalRecord = null;
 let autoRefreshOn = true;
 let refreshTimer = null;
 
+document.getElementById('backendUrlInput').value = backendUrl;
+
+function toggleUrlConfig() {
+  const el = document.getElementById('urlConfig');
+  el.style.display = el.style.display === 'block' ? 'none' : 'block';
+}
+
 function checkPin() {
   const val = document.getElementById('pinInput').value.trim();
+  const urlVal = document.getElementById('backendUrlInput').value.trim();
   const err = document.getElementById('pinErr');
+
+  if (urlVal) {
+    backendUrl = urlVal;
+    localStorage.setItem('adminBackendUrl', backendUrl);
+  }
+
   if (val !== ADMIN_PIN) {
     err.textContent = 'Incorrect PIN. Try again.';
     err.style.display = 'block';
@@ -224,23 +249,34 @@ function fetchSubmissions(isLoginAttempt) {
     return;
   }
   document.getElementById('lastSync').textContent = 'Connecting…';
-  fetch(BACKEND_URL + '?key=' + encodeURIComponent(adminKey), { cache: 'no-store' })
-    .then(r => {
-      if (!r.ok) throw new Error('Server returned HTTP ' + r.status);
-      return r.json();
-    })
-    .then(res => {
+
+  fetch(backendUrl + '?key=' + encodeURIComponent(adminKey), { cache: 'no-store' })
+    .then(r => r.text().then(text => ({ ok: r.ok, status: r.status, text })))
+    .then(({ ok, status, text }) => {
+      let res;
+      try {
+        res = JSON.parse(text);
+      } catch (_) {
+        if (text.includes('Script function not found: doGet')) {
+          throw new Error('This Apps Script URL is missing doGet(). Deploy Code.gs as a New Deployment and paste the new /exec URL in "Change Backend URL".');
+        }
+        throw new Error('Backend did not return JSON (HTTP ' + status + '). Check that deployment access is set to Anyone.');
+      }
+
+      if (!ok) throw new Error('Server returned HTTP ' + status);
+
       if (res.status === 'unauthorized') {
         adminKey = '';
         sessionStorage.removeItem('adminKey');
         clearInterval(refreshTimer);
         document.getElementById('pinOverlay').style.display = 'flex';
         if (isLoginAttempt) {
-          document.getElementById('pinErr').textContent = 'Backend rejected the key.';
+          document.getElementById('pinErr').textContent = 'Backend rejected the key. Make sure ADMIN_KEY in Code.gs is admin123.';
           document.getElementById('pinErr').style.display = 'block';
         }
         return;
       }
+
       if (res.status === 'success') {
         sessionStorage.setItem('adminKey', adminKey);
         document.getElementById('pinOverlay').style.display = 'none';
@@ -250,17 +286,18 @@ function fetchSubmissions(isLoginAttempt) {
         renderTable();
         if (isLoginAttempt) startAutoRefresh();
       } else {
-        alert('Backend error: ' + (res.message || 'Unknown error'));
+        throw new Error(res.message || 'Unknown backend error');
       }
     })
     .catch(err => {
       console.error(err);
       document.getElementById('lastSync').textContent = 'Connection failed';
       document.getElementById('tableBody').innerHTML =
-        '<tr><td colspan="8" class="empty-row">Unable to load submissions. Check the Apps Script deployment, permissions, and backend key. ' + esc(err.message) + '</td></tr>';
+        '<tr><td colspan="8" class="empty-row">Unable to load submissions: ' + esc(err.message) + '</td></tr>';
       if (isLoginAttempt) {
-        document.getElementById('pinErr').textContent = 'PIN accepted, but the backend did not authorize or respond. Check its key and deployment.';
+        document.getElementById('pinErr').textContent = err.message;
         document.getElementById('pinErr').style.display = 'block';
+        document.getElementById('urlConfig').style.display = 'block';
       }
     });
 }
@@ -351,7 +388,7 @@ function changeStatus(id, selectEl) {
   if (rec) rec.status = newStatus;
   updateStats();
 
-  fetch(BACKEND_URL, {
+  fetch(backendUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ action: 'updateStatus', id: id, status: newStatus, key: adminKey })
@@ -364,7 +401,7 @@ function deleteRecord(id) {
   updateStats();
   renderTable();
 
-  fetch(BACKEND_URL, {
+  fetch(backendUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ action: 'delete', id: id, key: adminKey })
